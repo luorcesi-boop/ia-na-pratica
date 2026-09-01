@@ -1,125 +1,32 @@
 /* =========================================================
    Consultor Inteligente de Decisão
-   Versão de validação de fluxo: sem backend e sem provedor de IA.
-   O resultado vem de um mock fixo, sempre rotulado como exemplo.
+   A análise é gerada pela API da Groq através do backend em
+   /api/analisar. A chave da API vive apenas no servidor.
    ========================================================= */
 (function () {
   "use strict";
 
-  var CHAVE_HISTORICO = "consultor-decisao:historico";
+  var CHAVE_HISTORICO = "consultor-decisao:historico:v2";
   var LIMITE_HISTORICO = 10;
-  var ATRASO_SIMULADO = 1100; // ms, apenas para exercitar o estado de carregamento
+  var ENDPOINT = "/api/analisar";
 
-  /* ---------------------------------------------------------
-     Resposta simulada (fixa). Segue a saída do método:
-     Diagnóstico; Dados faltantes e suposições; Alternativas;
-     Recomendação; Riscos; Próximos passos.
-     --------------------------------------------------------- */
-  var RESPOSTA_EXEMPLO = {
-    diagnostico: {
-      frase: "Decidir qual caminho adotar para atingir o objetivo declarado dentro das restrições informadas, " +
-             "sabendo que parte dos dados necessários ainda não está disponível.",
-      paragrafos: [
-        "O problema tem uma escolha central (seguir como está, ajustar internamente ou contratar apoio externo) " +
-        "e um prazo que limita quanto se pode experimentar antes de decidir.",
-        "As restrições informadas atuam como filtro: qualquer alternativa que as viole está fora, mesmo que " +
-        "pareça melhor no resultado final."
-      ]
-    },
+  // Seções devolvidas pela IA, na ordem dos cartões da interface.
+  var SECOES = [
+    { chave: "diagnostico", bloco: "bloco-diagnostico" },
+    { chave: "dados_faltantes_suposicoes", bloco: "bloco-suposicoes" },
+    { chave: "alternativas", bloco: "bloco-alternativas" },
+    { chave: "recomendacao", bloco: "bloco-recomendacao" },
+    { chave: "riscos", bloco: "bloco-riscos" },
+    { chave: "proximos_passos", bloco: "bloco-proximos" }
+  ];
 
-    faltantes: [
-      "Custo unitário atual e custo projetado de cada alternativa, na mesma base de comparação.",
-      "Prazo real de implantação de cada opção, incluindo contratação, treinamento e ajuste.",
-      "Capacidade ociosa da equipe atual e efeito de realocar pessoas para o novo esforço.",
-      "Critério de sucesso quantitativo e o horizonte em que ele será medido.",
-      "Custo de reverter a decisão caso o resultado fique abaixo do esperado."
-    ],
-    suposicoes: [
-      "Supõe-se que os dados informados estão corretos e atualizados; nada foi complementado por fontes externas.",
-      "Supõe-se que as restrições declaradas são rígidas e não negociáveis no prazo da decisão.",
-      "Supõe-se que a equipe atual permanece disponível durante o período de implantação.",
-      "Supõe-se que não há impedimento contratual ou regulatório conhecido para nenhuma das alternativas."
-    ],
-
-    alternativas: [
-      {
-        nome: "Alternativa A — Manter o cenário atual com ajustes pontuais",
-        resumo: "Preserva a operação como está e corrige apenas os gargalos mais visíveis, sem novo investimento relevante.",
-        avaliacao: "Atende bem às restrições de custo e prazo, mas avança pouco em relação ao objetivo declarado.",
-        pros: [
-          "Menor custo imediato e nenhuma dependência de terceiros.",
-          "Implantação rápida, com a equipe que já conhece o processo.",
-          "Fácil de reverter se o resultado não aparecer."
-        ],
-        contras: [
-          "Tende a resolver sintomas, não a causa do problema.",
-          "Se o volume crescer, o gargalo volta em pouco tempo.",
-          "Ganho provável abaixo do objetivo declarado."
-        ]
-      },
-      {
-        nome: "Alternativa B — Reorganizar internamente com meta e prazo definidos",
-        resumo: "Redesenha o processo e realoca a equipe existente, com metas medidas em ciclos curtos.",
-        avaliacao: "Equilibra custo e efeito: exige esforço de gestão, mas mantém o controle dentro de casa.",
-        pros: [
-          "Ataca a causa do problema sem aumentar o custo fixo.",
-          "Mantém o conhecimento e o controle dentro da empresa.",
-          "Permite medir o resultado em ciclos curtos e corrigir a rota."
-        ],
-        contras: [
-          "Consome tempo de gestão e atenção da liderança.",
-          "Resultado depende da adesão da equipe à nova rotina.",
-          "Ganho aparece de forma gradual, não imediata."
-        ]
-      },
-      {
-        nome: "Alternativa C — Contratar apoio externo ou ferramenta especializada",
-        resumo: "Transfere parte da execução para um fornecedor ou ferramenta, acelerando o efeito esperado.",
-        avaliacao: "É a opção mais rápida em efeito, porém a que mais pressiona o orçamento e cria dependência.",
-        pros: [
-          "Efeito mais rápido e menor esforço interno de execução.",
-          "Traz prática já testada em outros contextos.",
-          "Libera a equipe atual para as atividades de maior valor."
-        ],
-        contras: [
-          "Maior custo recorrente e pressão direta sobre a restrição orçamentária.",
-          "Cria dependência de terceiros e custo de saída.",
-          "Exige avaliação contratual e de compliance antes de assinar."
-        ]
-      }
-    ],
-
-    recomendacao: {
-      escolha: "Alternativa B — Reorganizar internamente com meta e prazo definidos",
-      justificativa: [
-        "É a única que ataca a causa do problema sem violar as restrições de custo informadas.",
-        "Produz evidência em ciclos curtos: se em um ciclo a meta não avançar, a Alternativa C passa a ter base concreta para ser reconsiderada.",
-        "Mantém a decisão reversível — o custo de voltar atrás é baixo comparado ao de um contrato externo."
-      ],
-      condicao: "A recomendação vale enquanto as suposições acima se sustentarem. Se o custo real da " +
-                "Alternativa C ficar dentro da restrição orçamentária, a comparação precisa ser refeita."
-    },
-
-    riscos: [
-      { titulo: "Dados incompletos", texto: "As lacunas listadas podem inverter a comparação quando forem preenchidas com números reais." },
-      { titulo: "Execução interna", texto: "A reorganização depende de disciplina de acompanhamento; sem responsável nomeado, tende a se dissolver na rotina." },
-      { titulo: "Prazo", texto: "O ganho é gradual. Se houver pressão por resultado imediato, a alternativa recomendada pode ser julgada como fracasso cedo demais." },
-      { titulo: "Restrição subestimada", texto: "Se alguma restrição informada for mais flexível do que se supôs, uma alternativa descartada pode voltar a ser viável." },
-      { titulo: "Escopo desta análise", texto: "Nenhum aspecto jurídico, fiscal, contábil ou de compliance foi avaliado aqui." }
-    ],
-
-    proximosPassos: [
-      "Levantar os dados faltantes listados no item 2, com responsável e prazo para cada um.",
-      "Definir o critério de sucesso em número e o horizonte de medição antes de iniciar.",
-      "Nomear um responsável pela execução e um ciclo fixo de revisão.",
-      "Pedir uma proposta formal referente à Alternativa C, para ter o custo real como parâmetro de comparação.",
-      "Refazer a comparação assim que os dados faltantes estiverem disponíveis."
-    ],
-    validarComPessoa: [
-      "Confirmação, por quem responde pelo orçamento, de que as restrições informadas estão corretas.",
-      "Revisão jurídica e de compliance de qualquer contrato antes de assinatura.",
-      "Aprovação formal da liderança responsável antes de comprometer recursos ou equipe."
-    ]
+  // Mensagens amigáveis por situação de falha (espelham as do servidor).
+  var MENSAGENS_ERRO = {
+    401: "A chave da API é inválida ou não foi configurada.",
+    404: "O modelo de IA não está disponível no momento.",
+    429: "O limite de uso da IA foi atingido. Tente novamente em alguns segundos.",
+    rede: "Não foi possível conectar ao serviço de IA. Verifique sua conexão e tente novamente.",
+    generico: "Não conseguimos gerar a análise agora. Seus dados continuam preenchidos no formulário — tente novamente em alguns instantes."
   };
 
   /* ---------------------------------------------------------
@@ -141,6 +48,59 @@
   }
 
   function limpar(el) { while (el.firstChild) { el.removeChild(el.firstChild); } }
+
+  /* Escreve um trecho de linha, transformando **destaque** em negrito. */
+  function escreverLinha(alvo, texto) {
+    var partes = String(texto).split("**");
+    partes.forEach(function (parte, indice) {
+      if (parte === "") { return; }
+      alvo.appendChild(indice % 2 ? criar("strong", null, parte) : document.createTextNode(parte));
+    });
+  }
+
+  /* Converte o texto de uma seção em parágrafos e listas.
+     Tudo entra como texto: nada do que a IA devolve é interpretado como HTML. */
+  function renderizarTexto(alvo, texto) {
+    var linhas = String(texto).replace(/\r\n/g, "\n").split("\n");
+    var lista = null;
+
+    function fecharLista() { lista = null; }
+
+    function abrirLista(tag) {
+      if (!lista || lista.tagName.toLowerCase() !== tag) {
+        lista = criar(tag);
+        alvo.appendChild(lista);
+      }
+      return lista;
+    }
+
+    linhas.forEach(function (linha) {
+      var conteudo = linha.trim();
+      if (!conteudo) { fecharLista(); return; }
+
+      var marcador = conteudo.match(/^[-*\u2022]\s+(.*)$/);
+      var numerado = conteudo.match(/^\d+[.)]\s+(.*)$/);
+      var titulo = conteudo.match(/^#{1,6}\s+(.*)$/);
+
+      if (marcador || numerado) {
+        var item = criar("li");
+        escreverLinha(item, (marcador || numerado)[1]);
+        abrirLista(marcador ? "ul" : "ol").appendChild(item);
+        return;
+      }
+
+      fecharLista();
+      var paragrafo = criar("p");
+      if (titulo) {
+        paragrafo.appendChild(criar("strong", null, titulo[1]));
+      } else {
+        escreverLinha(paragrafo, conteudo);
+      }
+      alvo.appendChild(paragrafo);
+    });
+
+    if (!alvo.firstChild) { alvo.appendChild(criar("p", null, String(texto))); }
+  }
 
   /* ---------------------------------------------------------
      Elementos
@@ -226,18 +186,25 @@
   }
 
   /* ---------------------------------------------------------
-     Geração da análise (mock)
+     Geração da análise (backend + Groq)
      --------------------------------------------------------- */
-  function gerarAnalise() {
-    return new Promise(function (resolve, reject) {
-      window.setTimeout(function () {
-        // Ponto de troca pelo provedor de IA na próxima versão.
-        if (api.simularErro) {
-          reject(new Error("Falha simulada na geração da análise."));
-          return;
+  function gerarAnalise(entradas) {
+    return fetch(ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(entradas)
+    }).then(function (resposta) {
+      return resposta.json().catch(function () { return {}; }).then(function (corpo) {
+        if (!resposta.ok) {
+          // Preferimos a mensagem do servidor; o mapa por status é a garantia.
+          throw new Error(corpo.erro || MENSAGENS_ERRO[resposta.status] || MENSAGENS_ERRO.generico);
         }
-        resolve(RESPOSTA_EXEMPLO);
-      }, ATRASO_SIMULADO);
+        if (!corpo || !corpo.resposta) { throw new Error(MENSAGENS_ERRO.generico); }
+        return corpo.resposta;
+      });
+    }, function () {
+      // A requisição nem chegou ao servidor.
+      throw new Error(MENSAGENS_ERRO.rede);
     });
   }
 
@@ -276,89 +243,17 @@
      Renderização dos cartões
      --------------------------------------------------------- */
   function renderizar(analise) {
-    var r = analise.resposta;
+    var resposta = analise.resposta || {};
 
     elSaidaMeta.textContent =
       "Gerado em " + formatarDataHora(analise.criadoEm) +
       " · Moeda de referência: " + (analise.entradas.moeda || "Nenhuma");
 
-    // 1. Diagnóstico
-    var alvo = $("bloco-diagnostico");
-    limpar(alvo);
-    var frase = criar("p");
-    frase.appendChild(criar("strong", null, "Problema de decisão: "));
-    frase.appendChild(document.createTextNode(r.diagnostico.frase));
-    alvo.appendChild(frase);
-    r.diagnostico.paragrafos.forEach(function (t) { alvo.appendChild(criar("p", null, t)); });
-
-    // 2. Dados faltantes e suposições
-    alvo = $("bloco-suposicoes");
-    limpar(alvo);
-    alvo.appendChild(criar("p", null, "Dados que faltam para uma comparação completa:"));
-    alvo.appendChild(listaDe(r.faltantes));
-    alvo.appendChild(criar("p", null, "Suposições assumidas para seguir mesmo assim:"));
-    alvo.appendChild(listaDe(r.suposicoes));
-    alvo.appendChild(criar("span", "marcador-humano",
-      "Nenhum dado foi inventado. Cada suposição acima precisa ser confirmada por uma pessoa antes de virar base de decisão."));
-
-    // 3. Alternativas
-    alvo = $("bloco-alternativas");
-    limpar(alvo);
-    r.alternativas.forEach(function (alt) {
-      var bloco = criar("div", "alternativa");
-      if (alt.nome === r.recomendacao.escolha) {
-        bloco.appendChild(criar("span", "alternativa__rotulo", "Recomendada"));
-      }
-      bloco.appendChild(criar("h4", null, alt.nome));
-      bloco.appendChild(criar("p", null, alt.resumo));
-      bloco.appendChild(criar("p", null, "Frente ao objetivo e às restrições: " + alt.avaliacao));
-
-      var grade = criar("div", "pro-contra");
-      var colunaPros = criar("div");
-      colunaPros.appendChild(criar("h5", null, "Prós"));
-      colunaPros.appendChild(listaDe(alt.pros));
-      var colunaContras = criar("div");
-      colunaContras.appendChild(criar("h5", null, "Contras"));
-      colunaContras.appendChild(listaDe(alt.contras));
-      grade.appendChild(colunaPros);
-      grade.appendChild(colunaContras);
-      bloco.appendChild(grade);
-
-      alvo.appendChild(bloco);
+    SECOES.forEach(function (secao) {
+      var alvo = $(secao.bloco);
+      limpar(alvo);
+      renderizarTexto(alvo, resposta[secao.chave] || "Seção não informada nesta resposta.");
     });
-
-    // 4. Recomendação
-    alvo = $("bloco-recomendacao");
-    limpar(alvo);
-    var escolha = criar("p");
-    escolha.appendChild(criar("strong", null, r.recomendacao.escolha));
-    alvo.appendChild(escolha);
-    alvo.appendChild(criar("p", null, "Por quê:"));
-    alvo.appendChild(listaDe(r.recomendacao.justificativa));
-    alvo.appendChild(criar("p", null, r.recomendacao.condicao));
-    alvo.appendChild(criar("span", "marcador-humano",
-      "Esta decisão exige aprovação humana: a recomendação é um ponto de partida estruturado, não uma autorização."));
-
-    // 5. Riscos
-    alvo = $("bloco-riscos");
-    limpar(alvo);
-    var ulRiscos = criar("ul");
-    r.riscos.forEach(function (risco) {
-      var li = criar("li");
-      li.appendChild(criar("strong", null, risco.titulo + ": "));
-      li.appendChild(document.createTextNode(risco.texto));
-      ulRiscos.appendChild(li);
-    });
-    alvo.appendChild(ulRiscos);
-
-    // 6. Próximos passos
-    alvo = $("bloco-proximos");
-    limpar(alvo);
-    var ol = criar("ol");
-    r.proximosPassos.forEach(function (passo) { ol.appendChild(criar("li", null, passo)); });
-    alvo.appendChild(ol);
-    alvo.appendChild(criar("p", null, "O que deve ser validado por uma pessoa:"));
-    alvo.appendChild(listaDe(r.validarComPessoa));
   }
 
   /* ---------------------------------------------------------
@@ -449,7 +344,7 @@
 
     definirEstado("carregando");
 
-    gerarAnalise().then(function (resposta) {
+    gerarAnalise(entradas).then(function (resposta) {
       if (pedido !== pedidoEmAndamento) { return; }
       var analise = {
         id: "an-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
@@ -462,11 +357,9 @@
       definirEstado("pronto");
       registrarNoHistorico(analise);
       elSaida.scrollIntoView({ behavior: "smooth", block: "start" });
-    }).catch(function () {
+    }).catch(function (erro) {
       if (pedido !== pedidoEmAndamento) { return; }
-      elErroMensagem.textContent =
-        "Não conseguimos gerar a análise agora. Seus dados continuam preenchidos no formulário — " +
-        "tente novamente em alguns instantes.";
+      elErroMensagem.textContent = (erro && erro.message) || MENSAGENS_ERRO.generico;
       definirEstado("erro");
       elErro.scrollIntoView({ behavior: "smooth", block: "center" });
     });
@@ -494,13 +387,6 @@
       if ($(campo.id).value.trim() !== "") { marcarErroCampo(campo.id, null); }
     });
   });
-
-  /* ---------------------------------------------------------
-     Ponto de extensão para testar o estado de erro:
-     no console, execute  consultorDecisao.simularErro = true
-     --------------------------------------------------------- */
-  var api = { simularErro: false };
-  window.consultorDecisao = api;
 
   definirEstado("inicial");
   renderizarHistorico();

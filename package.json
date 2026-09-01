@@ -1,0 +1,14 @@
+{
+  "name": "consultor-inteligente-de-decisao",
+  "version": "1.0.0",
+  "description": "Aplicação web que estrutura decisões de negócio com apoio de IA (Groq).",
+  "private": true,
+  "type": "commonjs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

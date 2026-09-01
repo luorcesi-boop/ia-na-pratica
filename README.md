@@ -2,28 +2,51 @@
 
 Aplicação web responsiva, em português do Brasil, que transforma o método
 "Analisar uma decisão de negócio" em uma experiência guiada: um formulário
-estruturado e um resultado organizado em cartões — não uma caixa de chat.
+estruturado e um resultado organizado em seis cartões — não uma caixa de chat.
 
-> **Versão de validação de fluxo.** Não há backend nem provedor de IA conectado.
-> O resultado vem de uma resposta simulada fixa (mock), sempre rotulada como
-> "Exemplo simulado", para validar a experiência antes de ligar o modelo.
+A análise é gerada por um modelo de IA através da **API da Groq**
+(`openai/gpt-oss-120b`), chamada exclusivamente pelo servidor.
+
+## Configuração
+
+A chave da Groq é lida da variável de ambiente `GROQ_API_KEY` e existe apenas no
+servidor — ela nunca é enviada ao navegador nem gravada em log.
+
+```bash
+cp .env.example .env
+# edite .env e preencha GROQ_API_KEY=gsk_...
+```
+
+Alternativamente, exporte a variável direto no ambiente:
+
+```bash
+export GROQ_API_KEY="gsk_..."
+```
+
+Sem essa variável a aplicação abre normalmente, mas cada análise responde:
+*"A chave da API não está configurada no servidor. Defina a variável de ambiente
+GROQ_API_KEY e reinicie a aplicação."*
 
 ## Como executar
 
-Não há build nem dependências. Basta abrir `index.html` no navegador, ou servir
-a pasta:
+Node.js 18 ou superior. Não há dependências para instalar.
 
 ```bash
-npx http-server -p 8080 .
-# depois acesse http://localhost:8080
+npm start
+# acesse http://localhost:3000
 ```
+
+A porta pode ser alterada com `PORT=8080 npm start`.
 
 ## Estrutura
 
 ```
-index.html          telas, formulário e cartões de resultado
+server.js           servidor HTTP: arquivos estáticos + POST /api/analisar (única
+                    parte que fala com a Groq e a única que enxerga a chave)
+index.html          telas, formulário e os seis cartões de resultado
 assets/styles.css   estilos (verde-escuro #306927 sobre fundo claro, mobile-first)
-assets/app.js       navegação, validação, mock, estados e histórico da sessão
+assets/app.js       navegação, validação, chamada ao backend, estados e histórico
+.env.example        modelo de configuração (o .env real é ignorado pelo Git)
 ```
 
 ## Telas
@@ -37,22 +60,38 @@ assets/app.js       navegação, validação, mock, estados e histórico da sess
    Diagnóstico; Dados faltantes e suposições; Alternativas; Recomendação;
    Riscos; Próximos passos.
 4. **Histórico da sessão** — painel lateral com as últimas análises
-   (título + data/hora); clicar reabre a análise com os campos preenchidos.
+   (título + data/hora); clicar reabre a análise.
 
-## Comportamento
+## Integração com a Groq
 
-- Estado de carregamento enquanto o resultado é gerado.
-- Mensagem de erro amigável com botão *Tentar novamente*; os dados digitados
-  são preservados.
-- Campos obrigatórios (contexto, objetivo, dados) validados com mensagem por campo.
-- Histórico guardado em `sessionStorage` (até 10 análises), com queda para
-  memória quando o armazenamento está bloqueado.
+`POST /api/analisar` recebe os campos do formulário, monta o prompt da habilidade
+e chama `https://api.groq.com/openai/v1/chat/completions` com:
 
-Para exercitar o estado de erro, execute no console do navegador:
+- modelo `openai/gpt-oss-120b`;
+- `temperature: 0.4`;
+- `response_format: { "type": "json_object" }`;
+- `Authorization: Bearer $GROQ_API_KEY`.
 
-```js
-consultorDecisao.simularErro = true;
-```
+O modelo devolve um JSON com exatamente seis chaves — `diagnostico`,
+`dados_faltantes_suposicoes`, `alternativas`, `recomendacao`, `riscos`,
+`proximos_passos` — validadas pelo servidor antes de chegarem ao navegador. Cada
+valor alimenta um dos seis cartões já existentes, renderizado como texto (nada
+do que a IA devolve é interpretado como HTML).
+
+### Mensagens de erro
+
+| Situação | Mensagem exibida |
+| --- | --- |
+| 401 / 403 | A chave da API é inválida ou não foi configurada. |
+| 404 | O modelo de IA não está disponível no momento. |
+| 429 | O limite de uso da IA foi atingido. Tente novamente em alguns segundos. |
+| Falha de rede ou tempo esgotado | Não foi possível conectar ao serviço de IA. Verifique sua conexão e tente novamente. |
+| 5xx da Groq | O serviço de IA está indisponível no momento. Tente novamente em alguns instantes. |
+| JSON inesperado ou truncado | A resposta da IA veio em um formato inesperado. Tente novamente. |
+| `GROQ_API_KEY` ausente | A chave da API não está configurada no servidor. Defina a variável de ambiente GROQ_API_KEY e reinicie a aplicação. |
+
+O estado de carregamento permanece na tela durante toda a espera pela IA, e os
+dados digitados são preservados quando ocorre um erro.
 
 ## Método aplicado (habilidade)
 
@@ -66,20 +105,16 @@ comparando alternativas com base apenas nos dados fornecidos:
 5. Indicar uma alternativa e justificar.
 6. Listar próximos passos e o que deve ser validado por uma pessoa.
 
-Regras seguidas pelo texto exibido: não inventar dados, declarar suposições, não
-dar aconselhamento jurídico, médico ou financeiro individualizado, sinalizar
-quando a decisão exigir aprovação humana e responder sempre em português.
+Regras instruídas ao modelo: não inventar dados, declarar suposições, não dar
+aconselhamento jurídico, médico ou financeiro individualizado, sinalizar quando a
+decisão exigir aprovação humana e responder sempre em português do Brasil.
 
 **Limites:** não substitui análise financeira formal, parecer jurídico ou compliance.
 
-## Próximo passo: conectar o modelo
+## Segurança
 
-Todo o mock está isolado em `assets/app.js`:
-
-- `RESPOSTA_EXEMPLO` — o conteúdo fixo exibido hoje.
-- `gerarAnalise()` — a função a ser substituída pela chamada real; ela recebe as
-  entradas do formulário e devolve uma `Promise` com um objeto no mesmo formato.
-
-Mantendo esse formato de retorno, a renderização, os estados e o histórico
-continuam funcionando sem alteração. Ao conectar o modelo, remova também o selo
-"Exemplo simulado" e o aviso de exemplo em `index.html`.
+- `GROQ_API_KEY` é lida apenas no processo do servidor.
+- A chave não aparece no código, nos arquivos servidos ao navegador nem nos logs
+  (as falhas registram só o nome do erro ou o código HTTP).
+- `.env` está no `.gitignore`; `server.js` e qualquer arquivo `.env*` não são
+  servidos como estáticos.

@@ -198,19 +198,6 @@ input:focus, textarea:focus, select:focus { border-color: var(--verde); }
 .saida__cabecalho h2 { margin: 0; }
 .saida__meta { color: var(--texto-suave); font-size: .87rem; margin: .2rem 0 0; }
 
-.selo {
-  background: var(--verde-claro); color: var(--verde-escuro);
-  border: 1px solid var(--verde-borda); border-radius: 999px;
-  padding: .2rem .7rem; font-size: .78rem; font-weight: 700;
-  text-transform: uppercase; letter-spacing: .05em; white-space: nowrap;
-}
-
-.aviso-exemplo {
-  background: var(--verde-claro); border: 1px dashed var(--verde-borda);
-  border-radius: var(--raio-pequeno); padding: .8rem 1rem;
-  font-size: .9rem; color: var(--verde-escuro); margin: 0;
-}
-
 .cartao--resultado h3 {
   display: flex; align-items: center; gap: .6rem;
   color: var(--verde-escuro); margin-bottom: .75rem;
@@ -226,29 +213,11 @@ input:focus, textarea:focus, select:focus { border-color: var(--verde); }
 .cartao__corpo ul, .cartao__corpo ol { margin: 0 0 1rem; padding-left: 1.2rem; }
 .cartao__corpo li { margin-bottom: .4rem; }
 .cartao__corpo > :last-child { margin-bottom: 0; }
-
-.alternativa { border-top: 1px solid var(--borda); padding-top: 1rem; margin-top: 1rem; }
-.alternativa:first-child { border-top: none; padding-top: 0; margin-top: 0; }
-.alternativa h4 { margin: 0 0 .35rem; font-size: 1rem; color: var(--texto); }
-.alternativa__rotulo {
-  display: inline-block; font-size: .75rem; font-weight: 700; text-transform: uppercase;
-  letter-spacing: .05em; color: var(--verde-escuro); background: var(--verde-claro);
-  border-radius: 999px; padding: .1rem .55rem; margin-bottom: .35rem;
-}
-.pro-contra { display: grid; gap: .75rem; margin-top: .6rem; }
-.pro-contra h5 { margin: 0 0 .25rem; font-size: .85rem; text-transform: uppercase; letter-spacing: .05em; color: var(--texto-suave); }
-.pro-contra ul { margin: 0; }
+.cartao__corpo p { margin-bottom: .75rem; }
 
 .rodape-limites {
   font-size: .85rem; color: var(--texto-suave);
   border-top: 1px solid var(--borda); padding-top: 1rem; margin: 0;
-}
-
-.marcador-humano {
-  display: block; margin-top: .75rem; padding: .7rem .9rem;
-  background: var(--verde-claro); border-left: 3px solid var(--verde);
-  border-radius: 0 var(--raio-pequeno) var(--raio-pequeno) 0;
-  font-size: .9rem; color: var(--verde-escuro);
 }
 
 /* ---------- Painel de histórico ---------- */
@@ -287,7 +256,6 @@ input:focus, textarea:focus, select:focus { border-color: var(--verde); }
 /* ---------- Telas maiores ---------- */
 @media (min-width: 640px) {
   .botao--grande { width: auto; }
-  .pro-contra { grid-template-columns: 1fr 1fr; }
 }
 
 @media (min-width: 900px) {
