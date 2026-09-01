@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Consultor Inteligente de Decisão</title>
+  <meta name="description" content="Estruture uma decisão de negócio comparando alternativas com base apenas nos dados que você fornecer.">
+  <link rel="stylesheet" href="assets/styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23306927'/><path d='M9 20l5-9 4 6 2-3 3 6z' fill='%23fff'/></svg>">
+</head>
+<body>
+  <a class="pular-link" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="cabecalho">
+    <div class="cabecalho__interno">
+      <div class="marca">
+        <span class="marca__simbolo" aria-hidden="true">CD</span>
+        <span class="marca__texto">Consultor Inteligente de Decisão</span>
+      </div>
+      <button type="button" class="botao botao--discreto" id="btn-voltar-inicio" hidden>
+        Voltar ao início
+      </button>
+    </div>
+  </header>
+
+  <main id="conteudo">
+
+    <!-- ===================== TELA INICIAL ===================== -->
+    <section class="tela tela--inicial" id="tela-inicial" aria-labelledby="titulo-inicial">
+      <div class="container container--estreito">
+        <p class="sobretitulo">Apoio à decisão de negócio</p>
+        <h1 id="titulo-inicial">Consultor Inteligente de Decisão</h1>
+
+        <ul class="tres-linhas">
+          <li>Organiza uma decisão de negócio em diagnóstico, alternativas comparadas e recomendação.</li>
+          <li>Trabalha somente com o contexto, os dados e as restrições que você informar.</li>
+          <li>Feito para gestores que precisam decidir com clareza e registrar o raciocínio.</li>
+        </ul>
+
+        <section class="cartao cartao--limites" aria-labelledby="titulo-limites">
+          <h2 id="titulo-limites">O que este consultor <em>NÃO</em> faz</h2>
+          <ul class="lista-limites">
+            <li>Não substitui análise financeira formal, parecer jurídico ou avaliação de compliance.</li>
+            <li>Não dá aconselhamento jurídico, médico ou financeiro individualizado.</li>
+            <li>Não inventa dados: o que faltar vira suposição declarada, não conclusão.</li>
+            <li>Não decide por você — decisões relevantes exigem aprovação de uma pessoa responsável.</li>
+            <li>Não consulta fontes externas, mercado, notícias ou sistemas da sua empresa.</li>
+          </ul>
+        </section>
+
+        <div class="acoes-inicial">
+          <button type="button" class="botao botao--primario botao--grande" id="btn-iniciar">
+            Iniciar análise
+          </button>
+          <p class="nota-versao">
+            Versão de validação de fluxo: o resultado é um <strong>exemplo simulado e fixo</strong>,
+            ainda sem modelo de IA conectado.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TELA DE ANÁLISE ===================== -->
+    <section class="tela tela--analise" id="tela-analise" aria-labelledby="titulo-analise" hidden>
+      <div class="container layout">
+
+        <div class="layout__principal">
+          <h1 id="titulo-analise">Analisar uma decisão</h1>
+          <p class="subtitulo">
+            Descreva a situação. A análise usa apenas o que estiver escrito aqui.
+          </p>
+
+          <form class="cartao formulario" id="form-analise" novalidate>
+            <div class="campo">
+              <label for="contexto">Contexto da situação</label>
+              <p class="campo__ajuda" id="ajuda-contexto">
+                O que está acontecendo, desde quando e quem é afetado.
+              </p>
+              <textarea id="contexto" name="contexto" rows="6" required
+                        aria-describedby="ajuda-contexto erro-contexto"
+                        placeholder="Ex.: Nossa operação de suporte atende 1.200 chamados/mês com 6 pessoas. O tempo médio de resposta subiu de 4h para 11h nos últimos três meses."></textarea>
+              <p class="campo__erro" id="erro-contexto" hidden></p>
+            </div>
+
+            <div class="campo">
+              <label for="objetivo">Objetivo da decisão</label>
+              <p class="campo__ajuda" id="ajuda-objetivo">Em uma frase: o que você precisa decidir.</p>
+              <input type="text" id="objetivo" name="objetivo" required
+                     aria-describedby="ajuda-objetivo erro-objetivo"
+                     placeholder="Ex.: Decidir como reduzir o tempo de resposta sem aumentar o custo fixo.">
+              <p class="campo__erro" id="erro-objetivo" hidden></p>
+            </div>
+
+            <div class="campo">
+              <label for="dados">Dados disponíveis</label>
+              <p class="campo__ajuda" id="ajuda-dados">
+                Números, prazos, custos e evidências que você já tem em mãos.
+              </p>
+              <textarea id="dados" name="dados" rows="6" required
+                        aria-describedby="ajuda-dados erro-dados"
+                        placeholder="Ex.: Custo mensal da equipe: R$ 78.000. Volume por canal. Duas propostas de fornecedor. Índice de satisfação de 72%."></textarea>
+              <p class="campo__erro" id="erro-dados" hidden></p>
+            </div>
+
+            <div class="campo">
+              <label for="restricoes">Restrições <span class="campo__opcional">(opcional)</span></label>
+              <p class="campo__ajuda" id="ajuda-restricoes">Orçamento, prazo, política interna, limites de equipe.</p>
+              <input type="text" id="restricoes" name="restricoes"
+                     aria-describedby="ajuda-restricoes"
+                     placeholder="Ex.: Teto de R$ 20.000/mês e decisão até o fim do trimestre.">
+            </div>
+
+            <div class="campo">
+              <label for="moeda">Moeda de referência</label>
+              <p class="campo__ajuda" id="ajuda-moeda">Use quando houver valores em moeda estrangeira.</p>
+              <select id="moeda" name="moeda" aria-describedby="ajuda-moeda">
+                <option value="Nenhuma" selected>Nenhuma</option>
+                <option value="USD">USD — Dólar americano</option>
+                <option value="EUR">EUR — Euro</option>
+              </select>
+            </div>
+
+            <div class="formulario__acoes">
+              <button type="submit" class="botao botao--primario" id="btn-analisar">Analisar</button>
+              <button type="button" class="botao botao--discreto" id="btn-limpar">Limpar campos</button>
+            </div>
+          </form>
+
+          <!-- ===================== RESULTADO ===================== -->
+          <div class="resultado" id="resultado" aria-live="polite" aria-busy="false">
+
+            <!-- Carregando -->
+            <div class="cartao estado estado--carregando" id="estado-carregando" hidden>
+              <span class="girador" aria-hidden="true"></span>
+              <div>
+                <p class="estado__titulo">Estruturando a análise…</p>
+                <p class="estado__texto">Reformulando o problema, comparando alternativas e listando riscos.</p>
+              </div>
+            </div>
+
+            <!-- Erro -->
+            <div class="cartao estado estado--erro" id="estado-erro" role="alert" hidden>
+              <div>
+                <p class="estado__titulo">Não foi possível concluir a análise</p>
+                <p class="estado__texto" id="erro-mensagem">
+                  Algo falhou ao gerar o resultado. Seus dados continuam preenchidos no formulário.
+                </p>
+                <button type="button" class="botao botao--primario botao--pequeno" id="btn-tentar-novamente">
+                  Tentar novamente
+                </button>
+              </div>
+            </div>
+
+            <!-- Saída -->
+            <article class="saida" id="saida" hidden>
+              <div class="saida__cabecalho">
+                <div>
+                  <h2 id="saida-titulo">Resultado da análise</h2>
+                  <p class="saida__meta" id="saida-meta"></p>
+                </div>
+                <span class="selo" title="Conteúdo simulado, gerado sem modelo de IA">Exemplo simulado</span>
+              </div>
+
+              <p class="aviso-exemplo">
+                Este resultado é um <strong>exemplo fixo</strong>, criado para validar o fluxo da aplicação.
+                Ele não analisa de fato o texto enviado e nenhum provedor de IA está conectado nesta versão.
+              </p>
+
+              <section class="cartao cartao--resultado" aria-labelledby="c1">
+                <h3 id="c1"><span class="cartao__num">1</span> Diagnóstico</h3>
+                <div class="cartao__corpo" id="bloco-diagnostico"></div>
+              </section>
+
+              <section class="cartao cartao--resultado" aria-labelledby="c2">
+                <h3 id="c2"><span class="cartao__num">2</span> Dados faltantes e suposições</h3>
+                <div class="cartao__corpo" id="bloco-suposicoes"></div>
+              </section>
+
+              <section class="cartao cartao--resultado" aria-labelledby="c3">
+                <h3 id="c3"><span class="cartao__num">3</span> Alternativas</h3>
+                <div class="cartao__corpo" id="bloco-alternativas"></div>
+              </section>
+
+              <section class="cartao cartao--resultado cartao--destaque" aria-labelledby="c4">
+                <h3 id="c4"><span class="cartao__num">4</span> Recomendação</h3>
+                <div class="cartao__corpo" id="bloco-recomendacao"></div>
+              </section>
+
+              <section class="cartao cartao--resultado" aria-labelledby="c5">
+                <h3 id="c5"><span class="cartao__num">5</span> Riscos</h3>
+                <div class="cartao__corpo" id="bloco-riscos"></div>
+              </section>
+
+              <section class="cartao cartao--resultado" aria-labelledby="c6">
+                <h3 id="c6"><span class="cartao__num">6</span> Próximos passos</h3>
+                <div class="cartao__corpo" id="bloco-proximos"></div>
+              </section>
+
+              <p class="rodape-limites">
+                Não substitui análise financeira formal, parecer jurídico ou compliance.
+                A decisão final exige validação de uma pessoa responsável.
+              </p>
+            </article>
+          </div>
+        </div>
+
+        <!-- ===================== HISTÓRICO ===================== -->
+        <aside class="layout__lateral" aria-labelledby="titulo-historico">
+          <div class="painel">
+            <div class="painel__cabecalho">
+              <h2 id="titulo-historico">Histórico da sessão</h2>
+              <button type="button" class="botao botao--link" id="btn-limpar-historico" hidden>Limpar</button>
+            </div>
+            <p class="painel__vazio" id="historico-vazio">
+              Nenhuma análise ainda. As análises desta sessão aparecem aqui.
+            </p>
+            <ul class="historico" id="historico"></ul>
+          </div>
+        </aside>
+
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <div class="container">
+      <p>Consultor Inteligente de Decisão — versão de validação de fluxo, com resultado de exemplo.</p>
+    </div>
+  </footer>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>
