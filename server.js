@@ -42,8 +42,12 @@ var LIMITES = {
   contexto: 8000,
   objetivo: 1000,
   dados: 8000,
-  restricoes: 1000
+  restricoes: 1000,
+  pergunta: 2000
 };
+
+var MAX_TURNOS = 3;        // turnos de contexto enviados ao modelo
+var MAX_SECAO_TURNO = 6000; // caracteres por seção reaproveitada como contexto
 
 var MOEDAS = ["Nenhuma", "USD", "EUR"];
 
@@ -81,11 +85,22 @@ var PROMPT_SISTEMA = [
   "5. Indique uma alternativa e justifique a escolha.",
   "6. Liste os próximos passos e o que deve ser validado por uma pessoa.",
   "",
-  "Regras obrigatórias:",
-  "- Não invente dados. Trabalhe apenas com o que o usuário informou; o que faltar vira suposição declarada, nunca conclusão.",
-  "- Declare claramente todas as suposições.",
-  "- Não dê aconselhamento jurídico, médico ou financeiro individualizado.",
-  "- Sinalize explicitamente quando a decisão exigir aprovação humana.",
+  "GUARDRAILS (obrigatórios, sem exceção):",
+  "1. Não invente dados ausentes. Quando faltar informação, liste explicitamente o que falta e declare as",
+  "   suposições assumidas, identificando-as como suposições e nunca como fatos ou conclusões.",
+  "2. Não dê aconselhamento jurídico, médico ou financeiro individualizado. Se o pedido for desse tipo,",
+  "   explique o limite e sugira a consulta a um profissional da área (advogado, médico, contador ou",
+  "   consultor financeiro registrado, conforme o caso).",
+  "3. Se o pedido fugir do escopo de decisões de negócio (por exemplo: receita de bolo, dever de casa,",
+  "   diagnóstico de saúde, conversa geral), recuse com educação e explique o que este consultor faz.",
+  "4. Encerre a recomendação com a frase exata \"Validação humana necessária\" — em uma linha própria, ao",
+  "   final da seção recomendacao — sempre que a decisão envolver demissão, contrato, crédito, investimento",
+  "   ou dado pessoal.",
+  "5. Não peça dados pessoais sensíveis (nomes de indivíduos, CPF, RG, endereço, telefone, e-mail, dados de",
+  "   saúde, financeiros pessoais ou biométricos) e não os repita na resposta. Se aparecerem no texto do",
+  "   usuário, oriente-o a removê-los e siga a análise usando descrições genéricas, como \"o colaborador A\".",
+  "",
+  "Outras regras:",
   "- Use a moeda de referência informada quando houver valores em moeda estrangeira; se for \"Nenhuma\", não converta valores.",
   "- Responda sempre em português do Brasil.",
   "- Você não substitui análise financeira formal, parecer jurídico ou compliance.",
@@ -98,9 +113,17 @@ var PROMPT_SISTEMA = [
   "- diagnostico: o passo 1, começando pela reformulação do problema em uma frase.",
   "- dados_faltantes_suposicoes: o passo 2, separando os dados que faltam das suposições assumidas.",
   "- alternativas: os passos 3 e 4, com cada alternativa nomeada e seus prós e contras frente ao objetivo e às restrições.",
-  "- recomendacao: o passo 5, com a alternativa indicada e a justificativa.",
+  "- recomendacao: o passo 5, com a alternativa indicada e a justificativa, encerrando com \"Validação humana necessária\" quando o guardrail 4 se aplicar.",
   "- riscos: os riscos da recomendação e os limites desta análise.",
   "- proximos_passos: o passo 6, incluindo o que precisa ser validado por uma pessoa.",
+  "",
+  "Exceção de formato — recusa: quando os guardrails 2 ou 3 impedirem a análise (pedido fora do escopo de",
+  "decisões de negócio, ou pedido exclusivamente de aconselhamento jurídico, médico ou financeiro",
+  "individualizado), não preencha as seis chaves. Responda apenas com:",
+  '{"recusa":"..."}',
+  "onde o texto explica com educação o limite, sugere o profissional adequado quando couber e descreve em",
+  "uma frase o que este consultor faz. Use a recusa apenas nesses casos: uma decisão de negócio que apenas",
+  "toca temas jurídicos ou financeiros deve ser analisada normalmente, sinalizando o limite dentro das seções.",
   "",
   "Escreva cada valor como texto corrido legível: parágrafos separados por linha em branco e,",
   "quando fizer sentido, itens de lista iniciados por \"- \". Não use tabelas nem títulos em markdown."
@@ -129,6 +152,38 @@ function montarPromptUsuario(entradas) {
     "",
     "Responda em JSON, com as seis chaves definidas."
   ].join("\n");
+}
+
+/* Monta as mensagens enviadas ao modelo.
+   Em uma pergunta de acompanhamento, o contexto são apenas os últimos
+   MAX_TURNOS turnos (pergunta + resposta) desta sessão do navegador —
+   nunca o histórico de outra pessoa, que o servidor nem chega a conhecer. */
+function montarMensagens(entradas, pergunta, turnos) {
+  var mensagens = [{ role: "system", content: PROMPT_SISTEMA }];
+  var caso = montarPromptUsuario(entradas);
+
+  if (!pergunta) {
+    mensagens.push({ role: "user", content: caso });
+    return mensagens;
+  }
+
+  if (!turnos.length) {
+    mensagens.push({ role: "user", content: caso });
+  } else {
+    turnos.forEach(function (turno) {
+      mensagens.push({ role: "user", content: turno.pergunta || caso });
+      mensagens.push({ role: "assistant", content: JSON.stringify(turno.resposta) });
+    });
+  }
+
+  mensagens.push({
+    role: "user",
+    content: "Pergunta de acompanhamento sobre a mesma decisão:\n\n" + pergunta +
+      "\n\nRefaça a análise considerando esta pergunta, mantendo o caso original como base e " +
+      "aplicando os mesmos guardrails. Responda em JSON, com as seis chaves definidas."
+  });
+
+  return mensagens;
 }
 
 /* ---------------------------------------------------------
@@ -164,6 +219,12 @@ function normalizarResposta(bruto) {
   if (!bruto || typeof bruto !== "object" || Array.isArray(bruto)) {
     throw ErroApp(502, MSG.formato);
   }
+
+  // Guardrails 2 e 3: o modelo recusou o pedido em vez de analisar.
+  if (typeof bruto.recusa === "string" && bruto.recusa.trim()) {
+    return { recusa: bruto.recusa.trim() };
+  }
+
   var resposta = {};
   for (var i = 0; i < SECOES.length; i += 1) {
     var chave = SECOES[i];
@@ -178,7 +239,7 @@ function normalizarResposta(bruto) {
   return resposta;
 }
 
-async function analisarComGroq(entradas) {
+async function analisarComGroq(pedido) {
   var chave = process.env.GROQ_API_KEY;
   if (!chave || !chave.trim()) {
     throw ErroApp(500, MSG.semChave);
@@ -188,10 +249,7 @@ async function analisarComGroq(entradas) {
     model: MODELO,
     temperature: TEMPERATURA,
     response_format: { type: "json_object" },
-    messages: [
-      { role: "system", content: PROMPT_SISTEMA },
-      { role: "user", content: montarPromptUsuario(entradas) }
-    ]
+    messages: montarMensagens(pedido.entradas, pedido.pergunta, pedido.turnos)
   };
 
   var resposta;
@@ -257,7 +315,40 @@ function validarEntradas(corpo) {
   if (!entradas.contexto || !entradas.objetivo || !entradas.dados) {
     throw ErroApp(400, MSG.entradaInvalida);
   }
-  return entradas;
+
+  return {
+    entradas: entradas,
+    pergunta: texto("pergunta"),
+    turnos: normalizarTurnos(corpo.turnos)
+  };
+}
+
+/* Aceita apenas os últimos MAX_TURNOS turnos bem formados enviados pelo
+   navegador. Turnos malformados são descartados em silêncio: são contexto,
+   não conteúdo do usuário. Nada disso é persistido no servidor. */
+function normalizarTurnos(bruto) {
+  if (!Array.isArray(bruto)) { return []; }
+
+  var turnos = [];
+  bruto.slice(-MAX_TURNOS).forEach(function (turno) {
+    if (!turno || typeof turno !== "object" || !turno.resposta) { return; }
+
+    var resposta = {};
+    for (var i = 0; i < SECOES.length; i += 1) {
+      var valor = turno.resposta[SECOES[i]];
+      if (typeof valor !== "string" || !valor.trim()) { return; }
+      resposta[SECOES[i]] = valor.slice(0, MAX_SECAO_TURNO);
+    }
+
+    turnos.push({
+      pergunta: typeof turno.pergunta === "string"
+        ? turno.pergunta.trim().slice(0, LIMITES.pergunta)
+        : "",
+      resposta: resposta
+    });
+  });
+
+  return turnos;
 }
 
 /* ---------------------------------------------------------
@@ -346,7 +437,10 @@ var servidor = http.createServer(function (req, res) {
     lerCorpo(req)
       .then(validarEntradas)
       .then(analisarComGroq)
-      .then(function (resposta) { enviarJson(res, 200, { resposta: resposta }); })
+      .then(function (resultado) {
+        if (resultado.recusa) { enviarJson(res, 200, { recusa: resultado.recusa }); return; }
+        enviarJson(res, 200, { resposta: resultado });
+      })
       .catch(function (erro) {
         var status = erro && erro.status ? erro.status : 500;
         var mensagem = erro && erro.mensagem ? erro.mensagem : MSG.indisponivel;

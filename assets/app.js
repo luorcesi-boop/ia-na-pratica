@@ -6,8 +6,9 @@
 (function () {
   "use strict";
 
-  var CHAVE_HISTORICO = "consultor-decisao:historico:v2";
+  var CHAVE_HISTORICO = "consultor-decisao:historico:v3";
   var LIMITE_HISTORICO = 10;
+  var MAX_TURNOS = 3; // turnos de contexto enviados em uma pergunta de acompanhamento
   var ENDPOINT = "/api/analisar";
 
   // Seções devolvidas pela IA, na ordem dos cartões da interface.
@@ -39,12 +40,6 @@
     if (classe) { el.className = classe; }
     if (texto !== undefined && texto !== null) { el.textContent = texto; }
     return el;
-  }
-
-  function listaDe(itens, classe) {
-    var ul = criar("ul", classe || null);
-    itens.forEach(function (item) { ul.appendChild(criar("li", null, item)); });
-    return ul;
   }
 
   function limpar(el) { while (el.firstChild) { el.removeChild(el.firstChild); } }
@@ -122,6 +117,12 @@
   var elSaida = $("saida");
   var elSaidaMeta = $("saida-meta");
 
+  var formAcompanhamento = $("form-acompanhamento");
+  var campoPergunta = $("pergunta");
+  var btnPerguntar = $("btn-perguntar");
+  var elErroTitulo = $("erro-titulo");
+  var TITULO_ERRO_PADRAO = elErroTitulo.textContent;
+
   var listaHistorico = $("historico");
   var historicoVazio = $("historico-vazio");
   var btnLimparHistorico = $("btn-limpar-historico");
@@ -135,6 +136,7 @@
   var historico = carregarHistorico();
   var idAtual = null;
   var pedidoEmAndamento = 0;
+  var ultimaTentativa = null; // o que o botão "Tentar novamente" deve repetir
 
   /* ---------------------------------------------------------
      Navegação entre telas
@@ -188,24 +190,35 @@
   /* ---------------------------------------------------------
      Geração da análise (backend + Groq)
      --------------------------------------------------------- */
-  function gerarAnalise(entradas) {
+  function gerarAnalise(pedido) {
     return fetch(ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(entradas)
+      body: JSON.stringify(pedido)
     }).then(function (resposta) {
       return resposta.json().catch(function () { return {}; }).then(function (corpo) {
         if (!resposta.ok) {
           // Preferimos a mensagem do servidor; o mapa por status é a garantia.
           throw new Error(corpo.erro || MENSAGENS_ERRO[resposta.status] || MENSAGENS_ERRO.generico);
         }
+        if (corpo && corpo.recusa) { return { recusa: corpo.recusa }; }
         if (!corpo || !corpo.resposta) { throw new Error(MENSAGENS_ERRO.generico); }
-        return corpo.resposta;
+        return { resposta: corpo.resposta };
       });
     }, function () {
       // A requisição nem chegou ao servidor.
       throw new Error(MENSAGENS_ERRO.rede);
     });
+  }
+
+  /* Últimos MAX_TURNOS turnos da mesma conversa, do mais antigo ao mais recente.
+     Só entra o que está no histórico desta sessão do navegador. */
+  function turnosDoContexto(conversaId) {
+    return historico
+      .filter(function (a) { return a.conversaId === conversaId; })
+      .slice(0, MAX_TURNOS)
+      .reverse()
+      .map(function (a) { return { pergunta: a.pergunta || "", resposta: a.resposta }; });
   }
 
   function lerFormulario() {
@@ -237,6 +250,25 @@
     areaResultado.setAttribute("aria-busy", estado === "carregando" ? "true" : "false");
     btnAnalisar.disabled = estado === "carregando";
     btnAnalisar.textContent = estado === "carregando" ? "Analisando…" : "Analisar";
+    btnPerguntar.disabled = estado === "carregando";
+    btnPerguntar.textContent = estado === "carregando" ? "Analisando…" : "Perguntar";
+  }
+
+  /* Cartão de erro: falha técnica (com nova tentativa) ou recusa educada. */
+  function mostrarFalha(mensagem) {
+    elErroTitulo.textContent = TITULO_ERRO_PADRAO;
+    elErroMensagem.textContent = mensagem;
+    btnTentarNovamente.hidden = false;
+    definirEstado("erro");
+    elErro.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function mostrarRecusa(mensagem) {
+    elErroTitulo.textContent = "Fora do escopo deste consultor";
+    elErroMensagem.textContent = mensagem;
+    btnTentarNovamente.hidden = true; // repetir o mesmo pedido traria a mesma recusa
+    definirEstado("erro");
+    elErro.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   /* ---------------------------------------------------------
@@ -246,6 +278,7 @@
     var resposta = analise.resposta || {};
 
     elSaidaMeta.textContent =
+      (analise.pergunta ? "Acompanhamento: “" + analise.pergunta + "” · " : "") +
       "Gerado em " + formatarDataHora(analise.criadoEm) +
       " · Moeda de referência: " + (analise.entradas.moeda || "Nenhuma");
 
@@ -282,10 +315,13 @@
            " às " + data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   }
 
-  function tituloDaAnalise(entradas) {
-    var base = entradas.objetivo || entradas.contexto || "Análise sem título";
-    base = base.replace(/\s+/g, " ").trim();
+  function resumir(texto) {
+    var base = String(texto || "Análise sem título").replace(/\s+/g, " ").trim();
     return base.length > 90 ? base.slice(0, 90).trim() + "…" : base;
+  }
+
+  function analisePorId(id) {
+    return historico.filter(function (a) { return a.id === id; })[0] || null;
   }
 
   function renderizarHistorico() {
@@ -315,11 +351,14 @@
   }
 
   function reabrir(id) {
-    var analise = historico.filter(function (a) { return a.id === id; })[0];
+    var analise = analisePorId(id);
     if (!analise) { return; }
     pedidoEmAndamento += 1; // cancela uma análise ainda em curso
+    ultimaTentativa = null;
     idAtual = id;
     preencherFormulario(analise.entradas);
+    campoPergunta.value = "";
+    marcarErroCampo("pergunta", null);
     renderizar(analise);
     definirEstado("pronto");
     renderizarHistorico();
@@ -336,33 +375,83 @@
   /* ---------------------------------------------------------
      Fluxo principal
      --------------------------------------------------------- */
-  function analisar() {
-    if (!validar()) { return; }
+  function novoId(prefixo) {
+    return prefixo + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
+  }
 
-    var entradas = lerFormulario();
+  /* Executa uma análise ou uma pergunta de acompanhamento.
+     `origem` traz as entradas do caso, a pergunta (quando houver) e a conversa
+     à qual o resultado pertence. */
+  function executar(origem) {
     var pedido = ++pedidoEmAndamento;
+    ultimaTentativa = function () { executar(origem); };
 
     definirEstado("carregando");
+    elCarregando.scrollIntoView({ behavior: "smooth", block: "center" });
 
-    gerarAnalise(entradas).then(function (resposta) {
+    gerarAnalise({
+      contexto: origem.entradas.contexto,
+      objetivo: origem.entradas.objetivo,
+      dados: origem.entradas.dados,
+      restricoes: origem.entradas.restricoes,
+      moeda: origem.entradas.moeda,
+      pergunta: origem.pergunta || "",
+      turnos: origem.pergunta ? turnosDoContexto(origem.conversaId) : []
+    }).then(function (resultado) {
       if (pedido !== pedidoEmAndamento) { return; }
+
+      if (resultado.recusa) {
+        mostrarRecusa(resultado.recusa);
+        return;
+      }
+
       var analise = {
-        id: "an-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
+        id: novoId("an"),
+        conversaId: origem.conversaId,
         criadoEm: new Date().toISOString(),
-        titulo: tituloDaAnalise(entradas),
-        entradas: entradas,
-        resposta: resposta
+        titulo: origem.pergunta
+          ? "Acompanhamento: " + resumir(origem.pergunta)
+          : resumir(origem.entradas.objetivo || origem.entradas.contexto),
+        entradas: origem.entradas,
+        pergunta: origem.pergunta || "",
+        resposta: resultado.resposta
       };
+
       renderizar(analise);
       definirEstado("pronto");
       registrarNoHistorico(analise);
+      campoPergunta.value = "";
+      marcarErroCampo("pergunta", null);
       elSaida.scrollIntoView({ behavior: "smooth", block: "start" });
     }).catch(function (erro) {
       if (pedido !== pedidoEmAndamento) { return; }
-      elErroMensagem.textContent = (erro && erro.message) || MENSAGENS_ERRO.generico;
-      definirEstado("erro");
-      elErro.scrollIntoView({ behavior: "smooth", block: "center" });
+      mostrarFalha((erro && erro.message) || MENSAGENS_ERRO.generico);
     });
+  }
+
+  function analisar() {
+    if (!validar()) { return; }
+    var entradas = lerFormulario();
+    executar({ entradas: entradas, pergunta: "", conversaId: novoId("cv") });
+  }
+
+  /* A pergunta de acompanhamento continua a conversa da análise exibida. */
+  function perguntar() {
+    var pergunta = campoPergunta.value.trim();
+    var atual = analisePorId(idAtual);
+
+    if (!pergunta) {
+      marcarErroCampo("pergunta", "Escreva a pergunta de acompanhamento.");
+      campoPergunta.focus();
+      return;
+    }
+    if (!atual) {
+      marcarErroCampo("pergunta", "Faça uma análise antes de perguntar.");
+      return;
+    }
+
+    marcarErroCampo("pergunta", null);
+    executar({ entradas: atual.entradas, pergunta: pergunta, conversaId: atual.conversaId });
   }
 
   form.addEventListener("submit", function (evento) {
@@ -370,13 +459,27 @@
     analisar();
   });
 
-  btnTentarNovamente.addEventListener("click", analisar);
+  formAcompanhamento.addEventListener("submit", function (evento) {
+    evento.preventDefault();
+    perguntar();
+  });
+
+  btnTentarNovamente.addEventListener("click", function () {
+    if (ultimaTentativa) { ultimaTentativa(); }
+  });
+
+  campoPergunta.addEventListener("input", function () {
+    if (campoPergunta.value.trim() !== "") { marcarErroCampo("pergunta", null); }
+  });
 
   btnLimpar.addEventListener("click", function () {
     pedidoEmAndamento += 1;
     form.reset();
     CAMPOS_OBRIGATORIOS.forEach(function (c) { marcarErroCampo(c.id, null); });
     idAtual = null;
+    ultimaTentativa = null;
+    campoPergunta.value = "";
+    marcarErroCampo("pergunta", null);
     definirEstado("inicial");
     renderizarHistorico();
     $("contexto").focus();

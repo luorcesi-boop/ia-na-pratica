@@ -58,9 +58,9 @@ assets/app.js       navegação, validação, chamada ao backend, estados e hist
    (Nenhuma / USD / EUR).
 3. **Resultado** — logo abaixo do formulário, em cartões nesta ordem:
    Diagnóstico; Dados faltantes e suposições; Alternativas; Recomendação;
-   Riscos; Próximos passos.
-4. **Histórico da sessão** — painel lateral com as últimas análises
-   (título + data/hora); clicar reabre a análise.
+   Riscos; Próximos passos. Abaixo deles, o campo **Pergunta de acompanhamento**.
+4. **Histórico da sessão** — painel lateral com as últimas análises e
+   acompanhamentos (título + data/hora); clicar reabre a análise.
 
 ## Integração com a Groq
 
@@ -93,6 +93,50 @@ do que a IA devolve é interpretado como HTML).
 O estado de carregamento permanece na tela durante toda a espera pela IA, e os
 dados digitados são preservados quando ocorre um erro.
 
+## Guardrails
+
+Estão no prompt mestre em `server.js` (`PROMPT_SISTEMA`) e são repetidos ao
+usuário na seção "O que este consultor NÃO faz" da tela inicial:
+
+1. **Não inventar dados ausentes** — o que faltar é listado como dado faltante e
+   declarado como suposição, nunca como fato.
+2. **Não dar aconselhamento jurídico, médico ou financeiro individualizado** —
+   nesses casos o modelo explica o limite e sugere um profissional da área.
+3. **Recusar pedidos fora do escopo de decisões de negócio** (receita de bolo,
+   dever de casa, diagnóstico de saúde) com educação, explicando o que o
+   consultor faz.
+4. **Encerrar a recomendação com "Validação humana necessária"** quando a decisão
+   envolver demissão, contrato, crédito, investimento ou dado pessoal.
+5. **Não pedir nem repetir dados pessoais sensíveis** — se aparecerem no texto, o
+   modelo orienta a removê-los e segue com descrições genéricas.
+
+Nos casos dos guardrails 2 e 3 o modelo responde `{"recusa": "..."}` em vez das
+seis seções. O servidor reconhece esse formato e a interface mostra o texto no
+cartão de aviso, com o título "Fora do escopo deste consultor" — uma recusa não
+entra no histórico, porque nenhuma análise foi produzida.
+
+## Histórico curto e perguntas de acompanhamento
+
+Cada análise guarda as entradas do formulário e a resposta no histórico da
+sessão, no painel lateral. Abaixo do resultado, o campo **Pergunta de
+acompanhamento** (ex.: "e se o prazo fosse 30 dias?") refaz a análise sobre o
+mesmo caso, atualizando os mesmos seis cartões e criando uma nova entrada no
+histórico — a versão anterior continua acessível pelo painel.
+
+Ao enviar um acompanhamento, o navegador envia ao modelo **apenas os últimos 3
+turnos** (pergunta + resposta) da mesma conversa, junto com o prompt mestre e o
+caso original. O servidor também trunca em 3 o que receber, e descarta turnos
+malformados.
+
+Sobre privacidade do histórico:
+
+- Ele vive em `sessionStorage`, isto é, apenas nesta aba do navegador: fechar a
+  aba o apaga, e outra aba ou outra pessoa nunca o enxerga.
+- O servidor é sem estado — não grava análises, perguntas nem entradas. O
+  contexto de uma pergunta chega no próprio pedido e é descartado com ele.
+- Não há identificação de usuário, portanto não há como um histórico alcançar
+  outra pessoa.
+
 ## Método aplicado (habilidade)
 
 **Analisar uma decisão de negócio** — ajudar um gestor a estruturar uma decisão
@@ -105,9 +149,8 @@ comparando alternativas com base apenas nos dados fornecidos:
 5. Indicar uma alternativa e justificar.
 6. Listar próximos passos e o que deve ser validado por uma pessoa.
 
-Regras instruídas ao modelo: não inventar dados, declarar suposições, não dar
-aconselhamento jurídico, médico ou financeiro individualizado, sinalizar quando a
-decisão exigir aprovação humana e responder sempre em português do Brasil.
+Regras instruídas ao modelo: os cinco guardrails acima, mais o uso da moeda de
+referência informada e a resposta sempre em português do Brasil.
 
 **Limites:** não substitui análise financeira formal, parecer jurídico ou compliance.
 

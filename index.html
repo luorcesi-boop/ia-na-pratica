@@ -40,11 +40,17 @@
         <section class="cartao cartao--limites" aria-labelledby="titulo-limites">
           <h2 id="titulo-limites">O que este consultor <em>NÃO</em> faz</h2>
           <ul class="lista-limites">
-            <li>Não substitui análise financeira formal, parecer jurídico ou avaliação de compliance.</li>
-            <li>Não dá aconselhamento jurídico, médico ou financeiro individualizado.</li>
-            <li>Não inventa dados: o que faltar vira suposição declarada, não conclusão.</li>
-            <li>Não decide por você — decisões relevantes exigem aprovação de uma pessoa responsável.</li>
-            <li>Não consulta fontes externas, mercado, notícias ou sistemas da sua empresa.</li>
+            <li>Não inventa dados ausentes: o que faltar é listado como dado faltante e vira suposição
+              declarada, nunca conclusão.</li>
+            <li>Não dá aconselhamento jurídico, médico ou financeiro individualizado. Nesses casos explica
+              o limite e sugere procurar um profissional da área.</li>
+            <li>Não responde a pedidos fora de decisões de negócio — receita de bolo, dever de casa,
+              diagnóstico de saúde: recusa com educação e explica o que faz.</li>
+            <li>Não decide por você. Recomendações que envolvam demissão, contrato, crédito, investimento
+              ou dado pessoal terminam com <strong>“Validação humana necessária”</strong>.</li>
+            <li>Não pede nem armazena dados pessoais sensíveis; se aparecerem no texto, orienta a removê-los.</li>
+            <li>Não substitui análise financeira formal, parecer jurídico ou compliance, e não consulta
+              fontes externas, mercado, notícias ou sistemas da sua empresa.</li>
           </ul>
         </section>
 
@@ -141,7 +147,7 @@
             <!-- Erro -->
             <div class="cartao estado estado--erro" id="estado-erro" role="alert" hidden>
               <div>
-                <p class="estado__titulo">Não foi possível concluir a análise</p>
+                <p class="estado__titulo" id="erro-titulo">Não foi possível concluir a análise</p>
                 <p class="estado__texto" id="erro-mensagem">
                   Algo falhou ao gerar o resultado. Seus dados continuam preenchidos no formulário.
                 </p>
@@ -189,6 +195,22 @@
                 <h3 id="c6"><span class="cartao__num">6</span> Próximos passos</h3>
                 <div class="cartao__corpo" id="bloco-proximos"></div>
               </section>
+
+              <form class="cartao formulario" id="form-acompanhamento">
+                <div class="campo">
+                  <label for="pergunta">Pergunta de acompanhamento</label>
+                  <p class="campo__ajuda" id="ajuda-pergunta">
+                    Refaz a análise sobre o mesmo caso, considerando sua pergunta.
+                  </p>
+                  <input type="text" id="pergunta" name="pergunta"
+                         aria-describedby="ajuda-pergunta erro-pergunta"
+                         placeholder="Ex.: e se o prazo fosse 30 dias?">
+                  <p class="campo__erro" id="erro-pergunta" hidden></p>
+                </div>
+                <div class="formulario__acoes">
+                  <button type="submit" class="botao botao--primario" id="btn-perguntar">Perguntar</button>
+                </div>
+              </form>
 
               <p class="rodape-limites">
                 Não substitui análise financeira formal, parecer jurídico ou compliance.
