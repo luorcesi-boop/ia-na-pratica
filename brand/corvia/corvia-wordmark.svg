@@ -2,7 +2,7 @@
   <title>CORVIA</title>
   <rect x="-40" y="20" width="720" height="170" fill="#FFFFFF"/>
   <!-- Letters: geometric, thin monoline strokes, cap height 60 -->
-  <g fill="none" stroke="#000000" stroke-width="4" stroke-linecap="butt" stroke-linejoin="miter">
+  <g fill="none" stroke="#000000" stroke-width="3.5" stroke-linecap="butt" stroke-linejoin="miter">
     <!-- C -->
     <path d="M61.21,78.79 A30,30 0 1 0 61.21,121.21"/>
     <!-- O -->
@@ -16,8 +16,18 @@
     <path d="M420,132 L446,68 L472,132"/>
     <path d="M430.6,110 H461.4"/>
   </g>
-  <!-- V as ECG spike (red) -->
-  <path d="M276,70 L298,132 L316,52 L323,150" fill="none" stroke="#D62828" stroke-width="2.5" stroke-linejoin="miter" stroke-miterlimit="10" stroke-linecap="round"/>
-  <!-- Path toward the horizon (navy) -->
-  <path d="M323,150 H640" fill="none" stroke="#14213D" stroke-width="2.5" stroke-linecap="butt"/>
+  <!-- V as ECG spike (red): clear V; the navy path drops from its tip -->
+  <path d="M276,70 L298,132 L318,62" fill="none" stroke="#D62828" stroke-width="2.5" stroke-linejoin="miter" stroke-miterlimit="10" stroke-linecap="round"/>
+  <!-- Navy path under "IA", splitting into three routes -->
+  <g fill="none" stroke="#14213D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M318,62 L329,150 H510"/>
+    <path d="M510,150 C540,150 560,138 590,131"/>
+    <path d="M510,150 H596"/>
+    <path d="M510,150 C540,150 560,162 590,169"/>
+  </g>
+  <g fill="#14213D">
+    <circle cx="592" cy="130.5" r="4"/>
+    <circle cx="598" cy="150" r="4"/>
+    <circle cx="592" cy="169.5" r="4"/>
+  </g>
 </svg>
