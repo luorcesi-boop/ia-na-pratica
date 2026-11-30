@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-56 1 600 200" width="1500" height="500" role="img" aria-label="CORVIA">
+  <title>CORVIA</title>
+  <rect x="-56" y="1" width="600" height="200" fill="#FFFFFF"/>
+  <!-- Letters: geometric monoline, light-to-regular weight, cap height y 70 to 132 -->
+  <g fill="none" stroke="#000000" stroke-width="4.5" stroke-linecap="butt" stroke-linejoin="miter">
+    <!-- C -->
+    <path d="M60.5,78.5 A30,30 0 1 0 60.5,121.5"/>
+    <!-- O -->
+    <circle cx="131" cy="101" r="30"/>
+    <!-- R -->
+    <path d="M204,132 V72.25 H222 A15.5,15.5 0 0 1 222,103.25 H204"/>
+    <path d="M219,103 L242,132"/>
+    <!-- I -->
+    <path d="M386,70 V132"/>
+    <!-- A -->
+    <path d="M426,132 L452,70 L478,132" stroke-miterlimit="10"/>
+    <path d="M436.5,112 H467.5"/>
+  </g>
+  <!-- Compass needle inside the O: red north half, black south half -->
+  <g transform="translate(131 101) rotate(40)">
+    <polygon points="0,-19 3.2,0 -3.2,0" fill="#D62828"/>
+    <polygon points="-3.2,0 3.2,0 0,19" fill="#000000"/>
+  </g>
+  <!-- V as a heartbeat spike (red): short flat ECG lines on each side -->
+  <path d="M282,72.25 H292 L314,128 L336,72.25 H346" fill="none" stroke="#D62828" stroke-width="4.5" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="10"/>
+</svg>
